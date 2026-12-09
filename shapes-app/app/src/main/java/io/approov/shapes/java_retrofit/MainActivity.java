@@ -19,185 +19,91 @@ package io.approov.shapes.java_retrofit;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import okhttp3.ResponseBody;
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-
-public class MainActivity extends Activity {
-    private static final String TAG = MainActivity.class.getSimpleName();
-
+public class MainActivity extends Activity implements ShapesRequest.Receiver {
     // Tells the Shapes API which quickstart sent the request
     private static final String QUICKSTART_HEADER = "X-Approov-Quickstart";
     private static final String QUICKSTART_ID = "quickstart-android-java-retrofit";
 
-    private Activity activity;
+    // the one request in flight, kept outside the activity; while it runs, taps on both buttons are ignored
+    private final ShapesRequest requests = ShapesRequest.shared();
+
     private View statusView = null;
     private ImageView statusImageView = null;
     private TextView statusTextView = null;
-    private Button helloCheckButton = null;
-    private Button shapesCheckButton = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        activity = this;
 
         // find controls
         statusView = findViewById(R.id.viewStatus);
-        statusImageView = (ImageView) findViewById(R.id.imgStatus);
+        statusImageView = findViewById(R.id.imgStatus);
         statusTextView = findViewById(R.id.txtStatus);
-        helloCheckButton = findViewById(R.id.btnConnectionCheck);
-        shapesCheckButton = findViewById(R.id.btnShapesCheck);
+        findViewById(R.id.btnConnectionCheck).setOnClickListener(view -> sayHello());
+        findViewById(R.id.btnShapesCheck).setOnClickListener(view -> getShape());
+        requests.attach(this);
+    }
 
-        // handle hello connection check
-        helloCheckButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // hide status
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        statusView.setVisibility(View.INVISIBLE);
-                    }
-                });
+    @Override
+    protected void onDestroy() {
+        requests.detach(this);
+        super.onDestroy();
+    }
 
-                // Make a Retrofit request to get hello text
-                ShapesService service = ShapesClientInstance.getRetrofitInstance().create(ShapesService.class);
-                Map<String, String> headers = new HashMap<>();
-                headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
-                headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
-                Call<ResponseBody> call = service.hello(headers);
-                call.enqueue(new Callback<ResponseBody>() {
-                    @Override
-                    public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
-                        final int imgId;
-                        String message = "Http status code " + response.code();
-                        if (response.isSuccessful()) {
-                            Log.d(TAG,"Hello call successful");
-                            imgId = R.drawable.hello;
-                            try (ResponseBody body = response.body()) {
-                                if (body != null)
-                                    message = body.string();
-                            } catch (java.io.IOException e) {
-                                Log.d(TAG, "Hello body unreadable: " + e.getMessage());
-                            }
-                        } else {
-                            Log.d(TAG,"Hello call unsuccessful");
-                            imgId = R.drawable.confused;
-                        }
-                        final String msg = message;
+    // handle the hello connection check
+    private void sayHello() {
+        if (requests.isBusy()) return;
+        requests.start(shapesService().hello(headers()), true);
+    }
 
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
+    // handle getting shapes
+    private void getShape() {
+        if (requests.isBusy()) return;
+        requests.start(shapesService().getShape(headers()), false);
+    }
 
-                    @Override
-                    public void onFailure(Call<ResponseBody> call, Throwable t) {
-                        Log.d(TAG, "Hello call failed");
-                        final int imgId = R.drawable.confused;
-                        final String msg = "Request failed: " + t.getMessage();
+    // The Retrofit service from ShapesClientInstance, with a 15 second timeout on every request
+    private ShapesService shapesService() {
+        return ShapesRequest.withTimeout(ShapesClientInstance.getRetrofitInstance()).create(ShapesService.class);
+    }
 
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                });
-            }
-        });
+    // The API key and the quickstart header, sent with both requests
+    private Map<String, String> headers() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
+        headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
+        return headers;
+    }
 
-        // handle getting shapes
-        shapesCheckButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // hide status
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        statusView.setVisibility(View.INVISIBLE);
-                    }
-                });
+    @Override
+    public void showLoading(boolean hello, String path) {
+        statusView.setVisibility(View.INVISIBLE);
+    }
 
-                // Make a Retrofit request to get a shape
-                ShapesService service = ShapesClientInstance.getRetrofitInstance().create(ShapesService.class);
-                Map<String, String> headers = new HashMap<>();
-                String apiKey = getResources().getString(R.string.shapes_api_key);
-                headers.put("Api-Key", apiKey);
-                headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
-                Call<ShapeModel> call = service.getShape(headers);
-                call.enqueue(new Callback<ShapeModel>() {
-                    @Override
-                    public void onResponse(Call<ShapeModel> call, Response<ShapeModel> response) {
-                        int imgId = R.drawable.confused;
-                        String msg = "Http status code " + response.code();
-                        if (response.isSuccessful()) {
-                            Log.d(TAG, "Shapes call successful");
-                            ShapeModel shape = response.body();
-                            if (shape.getShape() != null) {
-                                if (shape.getShape().equalsIgnoreCase("square")) {
-                                    imgId = R.drawable.square;
-                                } else if (shape.getShape().equalsIgnoreCase("circle")) {
-                                    imgId = R.drawable.circle;
-                                } else if (shape.getShape().equalsIgnoreCase("rectangle")) {
-                                    imgId = R.drawable.rectangle;
-                                } else if (shape.getShape().equalsIgnoreCase("triangle")) {
-                                    imgId = R.drawable.triangle;
-                                }
-                            }
-                        } else {
-                            Log.d(TAG, "Shapes call unsuccessful");
-                        }
-
-                        final int finalImgId = imgId;
-                        final String finalMsg = msg;
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(finalImgId);
-                                statusTextView.setText(finalMsg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-
-                    @Override
-                    public void onFailure(Call<ShapeModel> call, Throwable t) {
-                        Log.d(TAG, "Shapes call failed: " + t.getMessage());
-                        final int imgId = R.drawable.confused;
-                        final String msg = "Request failed: " + t.getMessage();
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                });
-
-            }
-        });
+    @Override
+    public void showResult(String path, Outcome outcome) {
+        int imgId;
+        switch (outcome.graphic) {
+            case HELLO: imgId = R.drawable.hello; break;
+            case CIRCLE: imgId = R.drawable.circle; break;
+            case SQUARE: imgId = R.drawable.square; break;
+            case TRIANGLE: imgId = R.drawable.triangle; break;
+            case RECTANGLE: imgId = R.drawable.rectangle; break;
+            default: imgId = R.drawable.confused; break;
+        }
+        StringBuilder msg = new StringBuilder(outcome.pill).append(": ").append(outcome.title);
+        if (outcome.body != null) msg.append("\n").append(outcome.body);
+        if (outcome.hint != null) msg.append("\n").append(outcome.hint);
+        statusImageView.setImageResource(imgId);
+        statusTextView.setText(msg);
+        statusView.setVisibility(View.VISIBLE);
     }
 }
