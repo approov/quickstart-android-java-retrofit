@@ -11,15 +11,17 @@ The Approov integration is available via [`maven`](https://mvnrepository.com/rep
 The `Maven` repository is already present in the gradle.build file so the only import you need to make is the actual service layer itself:
 
 ```
-implementation("io.approov:service.retrofit:3.5.8")
+implementation("io.approov:service.retrofit:3.7.1")
 ```
 
 Make sure you do a Gradle sync (by selecting `Sync Now` in the banner at the top of the modified `.gradle` file) after making these changes.
 
-This package is actually an open source wrapper layer that allows you to easily use Approov with `Retrofit`.  This has a further dependency to the closed source [Approov SDK](https://central.sonatype.com/artifact/io.approov/approov-android-sdk/3.5.3). In some cases you may need to also add this implementation to your dependencies list to avoid build errors:
+The service layer depends on Retrofit 2.11.0 and OkHttp 5.3.2, so keep any other OkHttp libraries in your app on the same version. If your app compiles Kotlin, it needs Kotlin 2.1 or later.
+
+This package is actually an open source wrapper layer that allows you to easily use Approov with `Retrofit`.  This has a further dependency to the closed source [Approov SDK](https://central.sonatype.com/artifact/io.approov/approov-android-sdk/3.7.0). In some cases you may need to also add this implementation to your dependencies list to avoid build errors:
 
 ```
-implementation("io.approov:approov-android-sdk:3.5.3")
+implementation("io.approov:approov-android-sdk:3.7.0")
 ```
 
 Make sure you do a Gradle sync (by selecting `Sync Now` in the banner at the top of the modified `.gradle` file) after making these changes.
