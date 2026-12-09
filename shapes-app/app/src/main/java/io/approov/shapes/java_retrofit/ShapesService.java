@@ -19,6 +19,7 @@ package io.approov.shapes.java_retrofit;
 
 import java.util.Map;
 
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.GET;
 import retrofit2.http.HeaderMap;
@@ -32,6 +33,6 @@ public interface ShapesService {
     //@GET("/v5/shapes")
     Call<ShapeModel> getShape(@HeaderMap Map<String, String> headers);
 
-    @GET("/v1/hello")
-    Call<HelloModel> getHello();
+    @GET("/hello")
+    Call<ResponseBody> hello(@HeaderMap Map<String, String> headers);
 }

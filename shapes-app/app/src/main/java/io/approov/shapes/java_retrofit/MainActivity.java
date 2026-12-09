@@ -28,12 +28,18 @@ import android.widget.TextView;
 import java.util.HashMap;
 import java.util.Map;
 
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
 public class MainActivity extends Activity {
     private static final String TAG = MainActivity.class.getSimpleName();
+
+    // Tells the Shapes API which quickstart sent the request
+    private static final String QUICKSTART_HEADER = "X-Approov-Quickstart";
+    private static final String QUICKSTART_ID = "quickstart-android-java-retrofit";
+
     private Activity activity;
     private View statusView = null;
     private ImageView statusImageView = null;
@@ -68,18 +74,24 @@ public class MainActivity extends Activity {
 
                 // Make a Retrofit request to get hello text
                 ShapesService service = ShapesClientInstance.getRetrofitInstance().create(ShapesService.class);
-                Call<HelloModel> call = service.getHello();
-                call.enqueue(new Callback<HelloModel>() {
+                Map<String, String> headers = new HashMap<>();
+                headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
+                headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
+                Call<ResponseBody> call = service.hello(headers);
+                call.enqueue(new Callback<ResponseBody>() {
                     @Override
-                    public void onResponse(Call<HelloModel> call, Response<HelloModel> response) {
+                    public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
                         final int imgId;
                         String message = "Http status code " + response.code();
                         if (response.isSuccessful()) {
                             Log.d(TAG,"Hello call successful");
                             imgId = R.drawable.hello;
-                            HelloModel hello = response.body();
-                            if (hello.getText() != null)
-                                message = hello.getText();
+                            try (ResponseBody body = response.body()) {
+                                if (body != null)
+                                    message = body.string();
+                            } catch (java.io.IOException e) {
+                                Log.d(TAG, "Hello body unreadable: " + e.getMessage());
+                            }
                         } else {
                             Log.d(TAG,"Hello call unsuccessful");
                             imgId = R.drawable.confused;
@@ -97,7 +109,7 @@ public class MainActivity extends Activity {
                     }
 
                     @Override
-                    public void onFailure(Call<HelloModel> call, Throwable t) {
+                    public void onFailure(Call<ResponseBody> call, Throwable t) {
                         Log.d(TAG, "Hello call failed");
                         final int imgId = R.drawable.confused;
                         final String msg = "Request failed: " + t.getMessage();
@@ -132,6 +144,7 @@ public class MainActivity extends Activity {
                 Map<String, String> headers = new HashMap<>();
                 String apiKey = getResources().getString(R.string.shapes_api_key);
                 headers.put("Api-Key", apiKey);
+                headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
                 Call<ShapeModel> call = service.getShape(headers);
                 call.enqueue(new Callback<ShapeModel>() {
                     @Override
