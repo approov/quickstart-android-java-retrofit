@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Approov Shapes Java-Retrofit</string>
+    <string name="app_name">Shapes</string>
     <string name="shapes_api_key">yXClypapWNHIifHUWmBIyPFAm</string>
 
     <!-- Screen copy from the shared Shapes app spec -->
