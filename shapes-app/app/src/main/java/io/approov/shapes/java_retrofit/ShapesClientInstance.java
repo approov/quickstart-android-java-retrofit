@@ -26,27 +26,28 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class ShapesClientInstance {
     private static final String BASE_URL = "https://shapes.approov.io/";
 
-    // *** STEP 6: COMMENT OUT THE LINES BELOW ***
-    private static Retrofit retrofit;
-    public static Retrofit getRetrofitInstance() {
-        if (retrofit == null) {
-            retrofit = new retrofit2.Retrofit.Builder()
-                    .baseUrl(BASE_URL)
-                    .addConverterFactory(GsonConverterFactory.create())
-                    .build();
+    // One builder for the Shapes API
+    private static final Retrofit.Builder retrofitBuilder = new Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create());
+
+    // The Retrofit instance without Approov, built once
+    private static Retrofit plainRetrofit;
+
+    private static synchronized Retrofit plainRetrofit() {
+        if (plainRetrofit == null) {
+            plainRetrofit = retrofitBuilder.build();
         }
-        return retrofit;
+        return plainRetrofit;
     }
 
-    // *** STEP 6: UNCOMMENT THE LINES BELOW TO SEND REQUESTS THROUGH APPROOV ***
-    /*private static Retrofit.Builder retrofitBuilder;
     public static Retrofit getRetrofitInstance() {
-        if (retrofitBuilder == null) {
-            retrofitBuilder = new retrofit2.Retrofit.Builder()
-                    .baseUrl(BASE_URL)
-                    .addConverterFactory(GsonConverterFactory.create());
-        }
+        // *** STEP 6: COMMENT OUT THE LINE BELOW ***
+        Retrofit retrofit = plainRetrofit();
 
-        return ApproovService.getRetrofit(retrofitBuilder);
-    }*/
+        // *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
+        //Retrofit retrofit = ApproovService.getRetrofit(retrofitBuilder);
+
+        return retrofit;
+    }
 }
