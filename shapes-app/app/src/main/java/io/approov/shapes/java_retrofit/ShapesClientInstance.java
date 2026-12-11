@@ -20,13 +20,13 @@ package io.approov.shapes.java_retrofit;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
+// *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
 //import io.approov.service.retrofit.ApproovService;
 
 public class ShapesClientInstance {
     private static final String BASE_URL = "https://shapes.approov.io/";
 
-    // *** COMMENT THE LINES BELOW WHEN USING APPROOV ***
+    // *** STEP 6: COMMENT OUT THE LINES BELOW ***
     private static Retrofit retrofit;
     public static Retrofit getRetrofitInstance() {
         if (retrofit == null) {
@@ -38,7 +38,7 @@ public class ShapesClientInstance {
         return retrofit;
     }
 
-    // *** UNCOMMENT THE LINES BELOW FOR APPROOV ***
+    // *** STEP 6: UNCOMMENT THE LINES BELOW TO SEND REQUESTS THROUGH APPROOV ***
     /*private static Retrofit.Builder retrofitBuilder;
     public static Retrofit getRetrofitInstance() {
         if (retrofitBuilder == null) {
@@ -47,7 +47,7 @@ public class ShapesClientInstance {
                     .addConverterFactory(GsonConverterFactory.create());
         }
 
-        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
+        // *** STEP 9: UNCOMMENT THE LINE BELOW TO PROTECT THE API KEY ***
         //ApproovService.addSubstitutionHeader("Api-Key", null);
 
         return ApproovService.getRetrofit(retrofitBuilder);
