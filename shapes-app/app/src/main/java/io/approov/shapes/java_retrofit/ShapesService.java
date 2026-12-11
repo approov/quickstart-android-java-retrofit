@@ -26,12 +26,8 @@ import retrofit2.http.HeaderMap;
 
 // Both calls return the raw body, so the app can read the JSON of a rejection as well as of a shape
 public interface ShapesService {
-    // *** COMMENT THE LINES BELOW WHEN USING APPROOV WITH API PROTECTION ***
+    // STEP 7: change v1 to v3. STEP 8: change v3 to v5. STEP 9: change back to v1.
     @GET("/v1/shapes")
-    // *** UNCOMMENT THE LINES BELOW WHEN USING APPROOV WITH API PROTECTION ***
-    //@GET("/v3/shapes")
-    // *** UNCOMMENT THE LINES BELOW WHEN USING APPROOV WITH INSTALLATION MESSAGE SIGNING ***
-    //@GET("/v5/shapes")
     Call<ResponseBody> getShape(@HeaderMap Map<String, String> headers);
 
     @GET("/hello")

@@ -20,36 +20,34 @@ package io.approov.shapes.java_retrofit;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
+// *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
 //import io.approov.service.retrofit.ApproovService;
 
 public class ShapesClientInstance {
     private static final String BASE_URL = "https://shapes.approov.io/";
 
-    // *** COMMENT THE LINES BELOW WHEN USING APPROOV ***
-    private static Retrofit retrofit;
-    public static Retrofit getRetrofitInstance() {
-        if (retrofit == null) {
-            retrofit = new retrofit2.Retrofit.Builder()
-                    .baseUrl(BASE_URL)
-                    .addConverterFactory(GsonConverterFactory.create())
-                    .build();
+    // One builder for the Shapes API
+    private static final Retrofit.Builder retrofitBuilder = new Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create());
+
+    // The Retrofit instance without Approov, built once
+    private static Retrofit plainRetrofit;
+
+    private static synchronized Retrofit plainRetrofit() {
+        if (plainRetrofit == null) {
+            plainRetrofit = retrofitBuilder.build();
         }
-        return retrofit;
+        return plainRetrofit;
     }
 
-    // *** UNCOMMENT THE LINES BELOW FOR APPROOV ***
-    /*private static Retrofit.Builder retrofitBuilder;
     public static Retrofit getRetrofitInstance() {
-        if (retrofitBuilder == null) {
-            retrofitBuilder = new retrofit2.Retrofit.Builder()
-                    .baseUrl(BASE_URL)
-                    .addConverterFactory(GsonConverterFactory.create());
-        }
+        // *** STEP 6: COMMENT OUT THE LINE BELOW ***
+        Retrofit retrofit = plainRetrofit();
 
-        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
-        //ApproovService.addSubstitutionHeader("Api-Key", null);
+        // *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
+        //Retrofit retrofit = ApproovService.getRetrofit(retrofitBuilder);
 
-        return ApproovService.getRetrofit(retrofitBuilder);
-    }*/
+        return retrofit;
+    }
 }
