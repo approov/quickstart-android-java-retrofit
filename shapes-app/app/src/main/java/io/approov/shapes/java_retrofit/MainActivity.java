@@ -18,173 +18,107 @@
 package io.approov.shapes.java_retrofit;
 
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
-import android.util.Log;
-import android.view.View;
-import android.widget.Button;
-import android.widget.ImageView;
-import android.widget.TextView;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
+public class MainActivity extends Activity implements ShapesRequest.Receiver {
+    // Tells the Shapes API which quickstart sent the request
+    private static final String QUICKSTART_HEADER = "X-Approov-Quickstart";
+    private static final String QUICKSTART_ID = "quickstart-android-java-retrofit";
 
-public class MainActivity extends Activity {
-    private static final String TAG = MainActivity.class.getSimpleName();
-    private Activity activity;
-    private View statusView = null;
-    private ImageView statusImageView = null;
-    private TextView statusTextView = null;
-    private Button helloCheckButton = null;
-    private Button shapesCheckButton = null;
+    private static final String STATE_OUTCOME = "outcome";
+    private static final String STATE_INSTALL_SIGNATURE = "installSignature";
+
+    // the one request in flight, kept outside the activity; while it runs, taps on both buttons are ignored
+    private final ShapesRequest requests = ShapesRequest.shared();
+    private ShapesScreen screen;
+
+    // the last result, and message_signature.install from the last shape response, for the protection meter
+    private Outcome lastOutcome;
+    private String installSignature;
 
     @Override
+    @SuppressWarnings("deprecation") // getSerializable, the only form on Android 12 and older
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // phones are portrait only; tablets turn freely
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
         setContentView(R.layout.activity_main);
-        activity = this;
+        screen = new ShapesScreen(this, this::sayHello, this::getShape);
 
-        // find controls
-        statusView = findViewById(R.id.viewStatus);
-        statusImageView = (ImageView) findViewById(R.id.imgStatus);
-        statusTextView = findViewById(R.id.txtStatus);
-        helloCheckButton = findViewById(R.id.btnConnectionCheck);
-        shapesCheckButton = findViewById(R.id.btnShapesCheck);
+        // after a rotation or a switch to dark mode, show the last result again
+        if (savedInstanceState != null) {
+            lastOutcome = (Outcome) savedInstanceState.getSerializable(STATE_OUTCOME);
+            installSignature = savedInstanceState.getString(STATE_INSTALL_SIGNATURE);
+        }
+        if (lastOutcome != null) screen.showOutcome(lastOutcome, false);
+        requests.attach(this);
+        showProtection();
+    }
 
-        // handle hello connection check
-        helloCheckButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // hide status
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        statusView.setVisibility(View.INVISIBLE);
-                    }
-                });
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putSerializable(STATE_OUTCOME, lastOutcome);
+        outState.putString(STATE_INSTALL_SIGNATURE, installSignature);
+    }
 
-                // Make a Retrofit request to get hello text
-                ShapesService service = ShapesClientInstance.getRetrofitInstance().create(ShapesService.class);
-                Call<HelloModel> call = service.getHello();
-                call.enqueue(new Callback<HelloModel>() {
-                    @Override
-                    public void onResponse(Call<HelloModel> call, Response<HelloModel> response) {
-                        final int imgId;
-                        String message = "Http status code " + response.code();
-                        if (response.isSuccessful()) {
-                            Log.d(TAG,"Hello call successful");
-                            imgId = R.drawable.hello;
-                            HelloModel hello = response.body();
-                            if (hello.getText() != null)
-                                message = hello.getText();
-                        } else {
-                            Log.d(TAG,"Hello call unsuccessful");
-                            imgId = R.drawable.confused;
-                        }
-                        final String msg = message;
+    @Override
+    protected void onDestroy() {
+        requests.detach(this);
+        super.onDestroy();
+    }
 
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
+    // handle the hello connection check
+    private void sayHello() {
+        if (requests.isBusy()) return;
+        requests.start(shapesService().hello(headers()), true);
+    }
 
-                    @Override
-                    public void onFailure(Call<HelloModel> call, Throwable t) {
-                        Log.d(TAG, "Hello call failed");
-                        final int imgId = R.drawable.confused;
-                        final String msg = "Request failed: " + t.getMessage();
+    // handle getting shapes
+    private void getShape() {
+        if (requests.isBusy()) return;
+        requests.start(shapesService().getShape(headers()), false);
+    }
 
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                });
-            }
-        });
+    // The Retrofit service from ShapesClientInstance, with a 15 second timeout on every request
+    private ShapesService shapesService() {
+        return ShapesRequest.withTimeout(ShapesClientInstance.getRetrofitInstance()).create(ShapesService.class);
+    }
 
-        // handle getting shapes
-        shapesCheckButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // hide status
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        statusView.setVisibility(View.INVISIBLE);
-                    }
-                });
+    // The API key and the quickstart header, sent with both requests
+    private Map<String, String> headers() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
+        headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
+        return headers;
+    }
 
-                // Make a Retrofit request to get a shape
-                ShapesService service = ShapesClientInstance.getRetrofitInstance().create(ShapesService.class);
-                Map<String, String> headers = new HashMap<>();
-                String apiKey = getResources().getString(R.string.shapes_api_key);
-                headers.put("Api-Key", apiKey);
-                Call<ShapeModel> call = service.getShape(headers);
-                call.enqueue(new Callback<ShapeModel>() {
-                    @Override
-                    public void onResponse(Call<ShapeModel> call, Response<ShapeModel> response) {
-                        int imgId = R.drawable.confused;
-                        String msg = "Http status code " + response.code();
-                        if (response.isSuccessful()) {
-                            Log.d(TAG, "Shapes call successful");
-                            ShapeModel shape = response.body();
-                            if (shape.getShape() != null) {
-                                if (shape.getShape().equalsIgnoreCase("square")) {
-                                    imgId = R.drawable.square;
-                                } else if (shape.getShape().equalsIgnoreCase("circle")) {
-                                    imgId = R.drawable.circle;
-                                } else if (shape.getShape().equalsIgnoreCase("rectangle")) {
-                                    imgId = R.drawable.rectangle;
-                                } else if (shape.getShape().equalsIgnoreCase("triangle")) {
-                                    imgId = R.drawable.triangle;
-                                }
-                            }
-                        } else {
-                            Log.d(TAG, "Shapes call unsuccessful");
-                        }
+    @Override
+    public void showLoading(boolean hello, String path) {
+        screen.showLoading(hello, path);
+    }
 
-                        final int finalImgId = imgId;
-                        final String finalMsg = msg;
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(finalImgId);
-                                statusTextView.setText(finalMsg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
+    @Override
+    public void showResult(String path, Outcome outcome) {
+        lastOutcome = outcome;
+        // a shape response says whether the API checked a message signature; a rejection leaves the meter as it was
+        if (outcome.isShape) installSignature = outcome.installSignature;
+        screen.showOutcome(outcome, true);
+        showProtection();
+    }
 
-                    @Override
-                    public void onFailure(Call<ShapeModel> call, Throwable t) {
-                        Log.d(TAG, "Shapes call failed: " + t.getMessage());
-                        final int imgId = R.drawable.confused;
-                        final String msg = "Request failed: " + t.getMessage();
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                });
-
-            }
-        });
+    // The protection meter follows the @GET path of getShape in ShapesService.java. Retrofit builds the request
+    // without sending it, so this reads the path the next shape request will use.
+    private void showProtection() {
+        ShapesService service = ShapesClientInstance.getRetrofitInstance().create(ShapesService.class);
+        String path = Outcome.pathOf(service.getShape(Collections.emptyMap()).request().url().toString());
+        screen.showProtection(path, Protection.of(path, installSignature));
     }
 }
